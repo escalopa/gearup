@@ -88,8 +88,8 @@ _pkg_soft() {
 }
 
 # ---- upstream release installers (Linux fallbacks for _pkg_soft) ------------
-# Each resolves the latest release, verifies its published SHA-256 and installs
-# into ~/.local/bin via install_release_bin (lib/utils.sh).
+# Each verifies a SHA-256 (published by the project, or pinned here) and
+# installs into ~/.local/bin via install_release_bin (lib/utils.sh).
 
 # hadolint: not in apt/pacman. Release assets are single static binaries.
 # Current releases (v2.15+) name them hadolint-linux-<arch> with one combined
@@ -110,15 +110,23 @@ _upstream_hadolint() {
 }
 
 # trivy: not in Ubuntu/Debian's repos (Fedora and Arch package it).
+# Pinned, with the archive digests in this file (cross-checked against GitHub's
+# asset digests and the release's checksums.txt), rather than "latest": trivy's
+# own releases were compromised in March 2026 (GHSA-69fq-xp46-6x23, v0.69.4).
+# To bump: pick a release that has been out a while, update all three values.
+TRIVY_VERSION=0.76.2
+TRIVY_SHA256_64BIT=bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+TRIVY_SHA256_ARM64=ab9d51f86e6a5fb936f605faff6b593ac51bc378fff4d3e8b9d58358b9c367c3
 _upstream_trivy() {
-  local tag ver arch asset base
-  case "$(uname -m)" in x86_64|amd64) arch=64bit ;; aarch64|arm64) arch=ARM64 ;; *) return 1 ;; esac
-  tag=$(gh_latest_tag aquasecurity/trivy); [[ -n "$tag" ]] || return 1
-  ver=${tag#v}
-  base="https://github.com/aquasecurity/trivy/releases/download/$tag"
-  asset="trivy_${ver}_Linux-${arch}.tar.gz"
-  install_release_bin trivy "$base/$asset" \
-    "$(fetch_sha256 "$base/trivy_${ver}_checksums.txt" "$asset")" trivy
+  local arch sum asset
+  case "$(uname -m)" in
+    x86_64|amd64)  arch=64bit sum=$TRIVY_SHA256_64BIT ;;
+    aarch64|arm64) arch=ARM64 sum=$TRIVY_SHA256_ARM64 ;;
+    *) return 1 ;;
+  esac
+  asset="trivy_${TRIVY_VERSION}_Linux-${arch}.tar.gz"
+  install_release_bin trivy \
+    "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/$asset" "$sum" trivy
 }
 
 # ============================================================ Go tools ======
@@ -207,7 +215,7 @@ _pkg_soft   pgcli  pgcli                              # smart Postgres REPL
 # usql, lazysql are Go-installable — see the Go tools section above.
 
 # ================================== Optional tier: security scanners ========
-_pkg_soft trivy    trivy                          # image / IaC / secret scanner (else upstream)
+_pkg_soft trivy    trivy                          # image / IaC / secret scanner (else pinned upstream)
 _pkg_soft hadolint hadolint                        # Dockerfile linter (else upstream)
 # cosign is Go-installable — see the Go tools section above.
 

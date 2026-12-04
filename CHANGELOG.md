@@ -13,7 +13,8 @@ high-level story; see the Releases page for the per-version detail.
   On apt systems without `git-delta`, delta now installs from its upstream .deb.
 - **Fewer "not installable" tools on Linux**: `gh` installs on Arch (pacman's
   `github-cli`); `hadolint` and `trivy` fall back to their checksum-verified
-  upstream release binaries where the distro doesn't package them; `websocat`
+  upstream release binaries where the distro doesn't package them (trivy
+  pinned to v0.76.2 with its digests in-tree); `websocat`
   and `jless` get their build deps (OpenSSL / libxcb headers) before
   `cargo install`; `helm` installs from the verified release tarball, so it no
   longer needs `openssl` (missing on minimal Fedora).
