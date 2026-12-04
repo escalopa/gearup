@@ -531,7 +531,7 @@ func (m model) viewRun() string {
 		head += " " + m.spin.View()
 	} else if m.runDone {
 		if m.runErr != nil {
-			head += missStyle.Render("  failed: " + m.runErr.Error())
+			head += missStyle.Render("  finished with failures (" + m.runErr.Error() + ")")
 		} else {
 			head += okStyle.Render("  done ✓")
 		}

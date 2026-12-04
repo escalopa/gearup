@@ -6,6 +6,11 @@ high-level story; see the Releases page for the per-version detail.
 
 ## Unreleased
 
+- **Keep going on failures**: a tool that can't be installed (e.g. a package
+  missing from your distro) or a step that errors out is reported and skipped,
+  and the rest of the install carries on. Failures are named in the summary and
+  `install.sh` exits non-zero; `--fail-fast` restores stop-at-first-failure.
+  On apt systems without `git-delta`, delta now installs from its upstream .deb.
 - **`gearup` TUI** (Go / Bubble Tea): interactive front-end over the idempotent
   installer — pick whole steps or hand-pick individual tools, watch them install
   live, and run `gearup doctor` to see what's present vs missing.

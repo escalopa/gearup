@@ -29,6 +29,11 @@ markers so they update in place instead of piling up. `./install.sh
 --dry-run` shows the plan without touching anything; `./uninstall.sh`
 removes the links and blocks.
 
+A tool that fails to install (say, a package your distro doesn't ship) never
+blocks the rest: it's reported, skipped, and named in the end-of-run summary,
+and `./install.sh` exits non-zero so you notice. Pass `--fail-fast` to stop at
+the first failure instead.
+
 ## What you get
 
 These are the exact tools `gearup` installs, grouped as they appear in the TUI
