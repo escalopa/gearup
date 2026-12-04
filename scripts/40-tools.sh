@@ -91,18 +91,21 @@ _pkg_soft() {
 # Each resolves the latest release, verifies its published SHA-256 and installs
 # into ~/.local/bin via install_release_bin (lib/utils.sh).
 
-# hadolint: not in apt/dnf/pacman. Release assets are single static binaries,
-# each with a .sha256 file; older releases capitalised "Linux".
+# hadolint: not in apt/pacman. Release assets are single static binaries.
+# Current releases (v2.15+) name them hadolint-linux-<arch> with one combined
+# checksums.sha256; older ones used hadolint-Linux-<arch> plus <asset>.sha256.
 _upstream_hadolint() {
-  local tag arch asset base
+  local tag arch asset base sum
   case "$(uname -m)" in x86_64|amd64) arch=x86_64 ;; aarch64|arm64) arch=arm64 ;; *) return 1 ;; esac
   tag=$(gh_latest_tag hadolint/hadolint); [[ -n "$tag" ]] || return 1
   base="https://github.com/hadolint/hadolint/releases/download/$tag"
   for asset in "hadolint-linux-$arch" "hadolint-Linux-$arch"; do
-    local sum
-    sum=$(fetch_sha256 "$base/$asset.sha256") || continue
+    sum=$(fetch_sha256 "$base/checksums.sha256" "$asset")
+    [[ -n "$sum" ]] || sum=$(fetch_sha256 "$base/$asset.sha256")
+    [[ -n "$sum" ]] || continue
     install_release_bin hadolint "$base/$asset" "$sum" && return 0
   done
+  warn "hadolint: no release binary with a published checksum found for $tag"
   return 1
 }
 
