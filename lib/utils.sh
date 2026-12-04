@@ -236,7 +236,8 @@ fetch_sha256() {
   local body
   body=$(curl -fsSL "$1" 2>/dev/null) || return 1
   if [[ -n "${2:-}" ]]; then
-    awk -v f="$2" '$2 == f || $2 == "*" f {print $1; exit}' <<<"$body"
+    # Match on the base name: entries may be "*name" (binary mode) or "dir/name".
+    awk -v f="$2" '{n = $2; sub(/^\*/, "", n); sub(/.*\//, "", n)} n == f {print $1; exit}' <<<"$body"
   else
     awk 'NR == 1 {print $1}' <<<"$body"
   fi
