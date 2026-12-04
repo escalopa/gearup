@@ -48,9 +48,17 @@ gearup_fix_goroot() {
 # When GEARUP_RESULTS names a file, the tool installers append one tab-separated
 # line per tool: "<status>\t<name>" with status = installed | present | failed.
 # install.sh prints a summary from it and the TUI reads it for a results screen.
+#
+# With --fail-fast (GEARUP_FAIL_FAST=1) a "failed" result ends the current step
+# right away, and install.sh then stops the whole run.
 record_result() {
-  [[ -n "${GEARUP_RESULTS:-}" ]] || return 0
-  printf '%s\t%s\n' "$1" "$2" >> "$GEARUP_RESULTS"
+  if [[ -n "${GEARUP_RESULTS:-}" ]]; then
+    printf '%s\t%s\n' "$1" "$2" >> "$GEARUP_RESULTS"
+  fi
+  if [[ "$1" == "failed" && "${GEARUP_FAIL_FAST:-0}" == "1" ]]; then
+    exit 1
+  fi
+  return 0
 }
 
 # gearup_summary — print a one-line tally plus the names of anything that failed.
@@ -149,6 +157,8 @@ pkg_update_index() {
 # ensure_pkg <check-command> <apt-name> [dnf-name] [pacman-name] [brew-name]
 # Installs the package only if <check-command> is missing.
 # Omitted names default to the apt name.
+# Soft: if the package can't be installed (e.g. not in this distro's repos) it
+# warns, records the tool as failed and returns 0, so the rest of the run goes on.
 ensure_pkg() {
   local cmd=$1 apt_name=$2
   local dnf_name=${3:-$apt_name} pacman_name=${4:-$apt_name} brew_name=${5:-$apt_name}
@@ -165,9 +175,13 @@ ensure_pkg() {
     pacman) name=$pacman_name ;;
     brew)   name=$brew_name ;;
   esac
-  pkg_install "$name"
-  ok "installed $cmd ($name)"
-  record_result installed "$cmd"
+  if pkg_install "$name"; then
+    ok "installed $cmd ($name)"
+    record_result installed "$cmd"
+  else
+    warn "$cmd: package '$name' failed to install — skipping"
+    record_result failed "$cmd"
+  fi
 }
 
 # ensure_brew <formula> [select-key]
@@ -184,9 +198,13 @@ ensure_brew() {
     record_result present "$key"
     return 0
   fi
-  run brew install "$formula"
-  ok "installed $formula (brew)"
-  record_result installed "$key"
+  if run brew install "$formula"; then
+    ok "installed $formula (brew)"
+    record_result installed "$key"
+  else
+    warn "$formula: brew install failed — skipping"
+    record_result failed "$key"
+  fi
 }
 
 # ---------------------------------------------------------------- symlinks ---

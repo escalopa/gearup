@@ -67,6 +67,7 @@ You do not have to install everything at once:
 ```sh
 ./install.sh --dry-run           # preview the full plan
 ./install.sh packages go tools   # run only these steps
+./install.sh --fail-fast         # stop at the first failure (default: skip it and go on)
 gearup                           # or pick steps / individual tools in the TUI
 ```
 

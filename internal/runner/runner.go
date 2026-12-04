@@ -52,14 +52,16 @@ func (r *Runner) Next() tea.Cmd {
 
 func (r *Runner) run(root string, jobs []Job, dryRun bool, resultsFile string) {
 	// Sequential on purpose: one install.sh at a time, awaited to completion
-	// before the next starts.
+	// before the next starts. A failed job (install.sh exits non-zero when any
+	// tool failed) doesn't stop the remaining jobs; the first error is reported
+	// once everything has run, alongside the per-tool results.
+	var firstErr error
 	for _, job := range jobs {
-		if err := r.runJob(root, job, dryRun, resultsFile); err != nil {
-			r.ch <- DoneMsg{Err: err}
-			return
+		if err := r.runJob(root, job, dryRun, resultsFile); err != nil && firstErr == nil {
+			firstErr = err
 		}
 	}
-	r.ch <- DoneMsg{}
+	r.ch <- DoneMsg{Err: firstErr}
 }
 
 func (r *Runner) runJob(root string, job Job, dryRun bool, resultsFile string) error {
