@@ -36,8 +36,7 @@ if [[ "$GEARUP_PKG" == "apt" ]] && ! apt-cache show git-delta >/dev/null 2>&1; t
       log "would install delta from the upstream GitHub .deb (not in apt here)"
     else
       delta_arch=$(dpkg --print-architecture)
-      delta_ver=$(curl -fsSLI -o /dev/null -w '%{url_effective}' \
-        https://github.com/dandavison/delta/releases/latest 2>/dev/null | sed -n 's#.*/tag/##p' || true)
+      delta_ver=$(gh_latest_tag dandavison/delta)
       delta_deb=$(mktemp --suffix=.deb)
       if [[ -n "$delta_ver" ]] && curl -fsSL -o "$delta_deb" \
           "https://github.com/dandavison/delta/releases/download/${delta_ver}/git-delta_${delta_ver}_${delta_arch}.deb" \

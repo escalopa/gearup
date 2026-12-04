@@ -44,9 +44,15 @@ install_helm() {
   if [[ "$GEARUP_OS" == "macos" ]]; then
     run brew install helm
   else
-    run mkdir -p "$HOME/.local/bin"
-    # Official installer, redirected to a no-sudo, user-local prefix.
-    run sh -c 'curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | HELM_INSTALL_DIR="$HOME/.local/bin" USE_SUDO=false bash' || return 1
+    # The official release tarball, verified against its published SHA-256.
+    # (Not the get-helm-3 script: it refuses to run without `openssl`, which
+    # minimal images such as fedora:41 lack.) Same "latest helm 3" it picks.
+    local tag arch url
+    tag="$(curl -fsSL https://get.helm.sh/helm3-latest-version | grep '^v[0-9]')" || { warn "helm: could not resolve latest version"; return 1; }
+    arch="$(_arch_gnu)"
+    url="https://get.helm.sh/helm-${tag}-linux-${arch}.tar.gz"
+    log "downloading helm $tag"
+    install_release_bin helm "$url" "$(fetch_sha256 "$url.sha256sum")" "linux-${arch}/helm" || return 1
   fi
 }
 
