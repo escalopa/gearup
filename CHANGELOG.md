@@ -11,6 +11,12 @@ high-level story; see the Releases page for the per-version detail.
   and the rest of the install carries on. Failures are named in the summary and
   `install.sh` exits non-zero; `--fail-fast` restores stop-at-first-failure.
   On apt systems without `git-delta`, delta now installs from its upstream .deb.
+- **Fewer "not installable" tools on Linux**: `gh` installs on Arch (pacman's
+  `github-cli`); `hadolint` and `trivy` fall back to their checksum-verified
+  upstream release binaries where the distro doesn't package them; `websocat`
+  and `jless` get their build deps (OpenSSL / libxcb headers) before
+  `cargo install`; `helm` installs from the verified release tarball, so it no
+  longer needs `openssl` (missing on minimal Fedora).
 - **`gearup` TUI** (Go / Bubble Tea): interactive front-end over the idempotent
   installer — pick whole steps or hand-pick individual tools, watch them install
   live, and run `gearup doctor` to see what's present vs missing.
