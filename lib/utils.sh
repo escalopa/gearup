@@ -154,6 +154,18 @@ pkg_update_index() {
   esac
 }
 
+# pkg_name_for <apt-name> [dnf-name] [pacman-name] [brew-name]
+# Prints the package name for this platform's manager; omitted names default to
+# the apt name. Shared by ensure_pkg and the soft installers in 40-tools.sh.
+pkg_name_for() {
+  case "$GEARUP_PKG" in
+    apt)    echo "$1" ;;
+    dnf)    echo "${2:-$1}" ;;
+    pacman) echo "${3:-$1}" ;;
+    brew)   echo "${4:-$1}" ;;
+  esac
+}
+
 # ensure_pkg <check-command> <apt-name> [dnf-name] [pacman-name] [brew-name]
 # Installs the package only if <check-command> is missing.
 # Omitted names default to the apt name.
@@ -169,12 +181,7 @@ ensure_pkg() {
     return 0
   fi
   local name
-  case "$GEARUP_PKG" in
-    apt)    name=$apt_name ;;
-    dnf)    name=$dnf_name ;;
-    pacman) name=$pacman_name ;;
-    brew)   name=$brew_name ;;
-  esac
+  name=$(pkg_name_for "$apt_name" "$dnf_name" "$pacman_name" "$brew_name")
   if pkg_install "$name"; then
     ok "installed $cmd ($name)"
     record_result installed "$cmd"
@@ -205,6 +212,63 @@ ensure_brew() {
     warn "$formula: brew install failed — skipping"
     record_result failed "$key"
   fi
+}
+
+# ------------------------------------------------ upstream release binaries ---
+# For tools a distro doesn't package: fetch the upstream release, verify its
+# SHA-256 against the project's published checksum, and install the binary into
+# ~/.local/bin (on PATH for install.sh and the shell block; no sudo needed).
+
+# gh_latest_tag <owner/repo> — tag of the latest GitHub release, read from the
+# /releases/latest redirect (no API token, no rate limit). Empty on failure.
+gh_latest_tag() {
+  curl -fsSLI -o /dev/null -w '%{url_effective}' \
+    "https://github.com/$1/releases/latest" 2>/dev/null | sed -n 's#.*/tag/##p' || true
+}
+
+sha256_of() {
+  if has_cmd sha256sum; then sha256sum "$1"; else shasum -a 256 "$1"; fi | awk '{print $1}'
+}
+
+# fetch_sha256 <checksum-url> [file-name] — the hash from a checksum file: the
+# first one, or (for a multi-file checksums.txt) the one on file-name's line.
+fetch_sha256() {
+  local body
+  body=$(curl -fsSL "$1" 2>/dev/null) || return 1
+  if [[ -n "${2:-}" ]]; then
+    # Match on the base name: entries may be "*name" (binary mode) or "dir/name".
+    awk -v f="$2" '{n = $2; sub(/^\*/, "", n); sub(/.*\//, "", n)} n == f {print $1; exit}' <<<"$body"
+  else
+    awk 'NR == 1 {print $1}' <<<"$body"
+  fi
+}
+
+# install_release_bin <bin> <url> <sha256> [tar-member]
+# Downloads <url>, checks it against <sha256> (refuses to install without a
+# valid one) and installs it as ~/.local/bin/<bin>. With tar-member, <url> is a
+# .tar.gz and that member is the binary. Honors DRY_RUN.
+install_release_bin() {
+  local bin=$1 url=$2 sum=$3 member=${4:-}
+  if [[ "${DRY_RUN:-0}" == "1" ]]; then
+    printf '  %swould install %s from %s%s\n' "$C_DIM" "$bin" "$url" "$C_OFF"
+    return 0
+  fi
+  [[ "$sum" =~ ^[0-9a-f]{64}$ ]] || { warn "$bin: no published checksum for $url"; return 1; }
+  local tmp src rc=0
+  tmp=$(mktemp -d)
+  src="$tmp/download"
+  if ! curl -fsSL -o "$src" "$url"; then
+    warn "$bin: download failed: $url"; rc=1
+  elif [[ "$(sha256_of "$src")" != "$sum" ]]; then
+    warn "$bin: checksum mismatch for $url — not installing"; rc=1
+  elif [[ -n "$member" ]] && ! tar -xzf "$src" -C "$tmp" "$member"; then
+    warn "$bin: '$member' not found in $url"; rc=1
+  else
+    [[ -n "$member" ]] && src="$tmp/$member"
+    mkdir -p "$HOME/.local/bin" && install -m 0755 "$src" "$HOME/.local/bin/$bin" || rc=1
+  fi
+  rm -rf "$tmp"
+  return "$rc"
 }
 
 # ---------------------------------------------------------------- symlinks ---
