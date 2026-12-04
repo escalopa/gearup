@@ -13,7 +13,7 @@ jobs:
       - name: shellcheck all scripts
         run: |
           sudo apt-get update && sudo apt-get install -y shellcheck
-          shellcheck install.sh uninstall.sh bootstrap.sh lib/*.sh scripts/*.sh bin/ws
+          shellcheck install.sh uninstall.sh bootstrap.sh lib/*.sh scripts/*.sh bin/ws .github/ci-install.sh
           shellcheck -s sh config/shell/gearup.sh config/shell/aliases.sh
 
   go-build:
@@ -59,28 +59,17 @@ jobs:
           if command -v pacman >/dev/null; then pacman -Sy --noconfirm curl git sudo; fi
       - uses: actions/checkout@v4
       - name: first run (real install)
-        run: ./install.sh
+        shell: bash
+        run: .github/ci-install.sh first
       - name: second run must be a no-op
-        run: |
-          out=$(./install.sh)
-          echo "$out"
-          # No step may install/link/write anything the second time.
-          if echo "$out" | grep -E '^\s+(ok|!!)\s'; then
-            echo "::error::second run was not a no-op"
-            exit 1
-          fi
+        shell: bash
+        run: .github/ci-install.sh second
 
   install-macos:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - name: first run
-        run: ./install.sh
+        run: .github/ci-install.sh first
       - name: second run must be a no-op
-        run: |
-          out=$(./install.sh)
-          echo "$out"
-          if echo "$out" | grep -E '^\s+(ok|!!)\s'; then
-            echo "::error::second run was not a no-op"
-            exit 1
-          fi
+        run: .github/ci-install.sh second
